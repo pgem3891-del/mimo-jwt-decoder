@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JWT Token Decoder</title>
+    <style>
+        :root {
+            --primary: #f7b731;
+            --primary-dark: #d99a1e;
+            --bg-dark: #1a1a2e;
+            --bg-card: #16213e;
+            --text-light: #e0e0e0;
+            --text-muted: #a0a0a0;
+            --border: #2a2a4a;
+            --success: #00ff88;
+            --warning: #ffa502;
+            --error: #ff4757;
+            --amber: #f7b731;
+            --header-color: #ff6b6b;
+            --payload-color: #4ecdc4;
+            --signature-color: #a55eea;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, #0f0f1a 100%);
+            min-height: 100vh;
+            color: var(--text-light);
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            padding: 2rem;
+            background: linear-gradient(135deg, var(--bg-card) 0%, #1a1a3e 100%);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            box-shadow: 0 8px 32px rgba(247, 183, 49, 0.1);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, var(--amber), var(--primary-dark));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            margin-bottom: 2rem;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .jwt-input {
+            width: 100%;
+            min-height: 120px;
+            background: #0a0a1a;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+            color: var(--primary);
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            resize: vertical;
+            transition: all 0.3s;
+            word-break: break-all;
+        }
+
+        .jwt-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 20px rgba(247, 183, 49, 0.2);
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--amber) 0%, var(--primary-dark) 100%);
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(247, 183, 49, 0.4);
+        }
+
+        .btn-secondary {
+            background: var(--border);
+            color: var(--text-light);
+        }
+
+        .btn-secondary:hover {
+            background: #3a3a5a;
+        }
+
+        .actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .jwt-visual {
+            display: flex;
+            margin: 2rem 0;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .jwt-part {
+            flex: 1;
+            padding: 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .jwt-part:hover {
+            filter: brightness(1.2);
+        }
+
+        .jwt-part.active {
+            filter: brightness(1.3);
+            transform: scaleY(1.02);
+        }
+
+        .jwt-part.header { background: var(--header-color); }
+        .jwt-part.payload { background: var(--payload-color); }
+        .jwt-part.signature { background: var(--signature-color); }
+
+        .jwt-part-label {
+            font-weight: 600;
+            color: #000;
+            font-size: 0.9rem;
+        }
+
+        .jwt-part-value {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.75rem;
+            color: rgba(0, 0, 0, 0.7);
+            margin-top: 0.25rem;
+            word-break: break-all;
+        }
+
+        .jwt-part-separator {
+            width: 4px;
+            background: #0a0a1a;
+        }
+
+        .decoded-sections {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .decoded-sections {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .decoded-card {
+            background: #0a0a1a;
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+
+        .decoded-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .decoded-card-title {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .decoded-card-title.header-title { color: var(--header-color); }
+        .decoded-card-title.payload-title { color: var(--payload-color); }
+        .decoded-card-title.signature-title { color: var(--signature-color); }
+
+        .copy-btn {
+            padding: 0.25rem 0.5rem;
+            background: var(--border);
+            border: none;
+            border-radius: 4px;
+            color: var(--text-light);
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+
+        .copy-btn:hover {
+            background: var(--primary);
+            color: #000;
+        }
+
+        .decoded-content {
+            background: var(--bg-dark);
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85rem;
+            white-space: pre-wrap;
+            min-height: 200px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .json-key { color: var(--header-color); }
+        .json-string { color: var(--success); }
+        .json-number { color: var(--warning); }
+        .json-boolean { color: var(--primary); }
+        .json-null { color: var(--error); }
+
+        .signature-section {
+            margin-top: 2rem;
+        }
+
+        .signature-info {
+            background: rgba(165, 94, 234, 0.1);
+            border-radius: 8px;
+            padding: 1rem;
+            border-left: 4px solid var(--signature-color);
+        }
+
+        .signature-info p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .validation-result {
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .validation-result.valid {
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--success);
+            color: var(--success);
+            display: block;
+        }
+
+        .validation-result.invalid {
+            background: rgba(255, 71, 87, 0.1);
+            border: 1px solid var(--error);
+            color: var(--error);
+            display: block;
+        }
+
+        .validation-result.warning {
+            background: rgba(255, 165, 2, 0.1);
+            border: 1px solid var(--warning);
+            color: var(--warning);
+            display: block;
+        }
+
+        .claims-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .claims-table th,
+        .claims-table td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .claims-table th {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .claims-table code {
+            background: rgba(247, 183, 49, 0.1);
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            color: var(--primary);
+        }
+
+        .expiry-warning {
+            background: rgba(255, 165, 2, 0.1);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .expiry-warning.expired {
+            background: rgba(255, 71, 87, 0.1);
+        }
+
+        .expiry-warning-icon {
+            font-size: 1.5rem;
+        }
+
+        .expiry-warning-text {
+            flex: 1;
+        }
+
+        .expiry-warning-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .expiry-warning-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .sample-tokens {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+
+        .sample-btn {
+            padding: 0.4rem 0.8rem;
+            background: rgba(247, 183, 49, 0.1);
+            border: 1px solid var(--primary);
+            border-radius: 6px;
+            color: var(--primary);
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .sample-btn:hover {
+            background: var(--primary);
+            color: #000;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .tab {
+            padding: 0.5rem 1rem;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 6px 6px 0 0;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            color: var(--text-light);
+            background: rgba(247, 183, 49, 0.1);
+        }
+
+        .tab.active {
+            color: var(--primary);
+            background: rgba(247, 183, 49, 0.1);
+            border-bottom: 2px solid var(--primary);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔐 JWT Token Decoder</h1>
+            <p class="subtitle">Decode and inspect JSON Web Tokens</p>
+        </header>
+
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">📝 Enter JWT Token</h2>
+            </div>
+
+            <div class="sample-tokens">
+                <span style="color: var(--text-muted); font-size: 0.9rem;">Try sample tokens:</span>
+                <button class="sample-btn" onclick="loadSample('valid')">Valid Token</button>
+                <button class="sample-btn" onclick="loadSample('expired')">Expired Token</button>
+                <button class="sample-btn" onclick="loadSample('admin')">Admin Token</button>
+            </div>
+
+            <textarea class="jwt-input" id="jwtInput" placeholder="Paste your JWT token here..." oninput="decodeJWT()"></textarea>
+
+            <div class="actions">
+                <button class="btn btn-primary" onclick="decodeJWT()">Decode</button>
+                <button class="btn btn-secondary" onclick="clearAll()">Clear</button>
+                <button class="btn btn-secondary" onclick="copyToken()">Copy Token</button>
+            </div>
+
+            <div id="validationResult" class="validation-result"></div>
+        </div>
+
+        <div id="jwtVisualContainer" style="display: none;">
+            <div class="jwt-visual">
+                <div class="jwt-part header active" onclick="selectPart('header')">
+                    <div class="jwt-part-label">HEADER</div>
+                    <div class="jwt-part-value" id="headerPreview">...</div>
+                </div>
+                <div class="jwt-part-separator"></div>
+                <div class="jwt-part payload" onclick="selectPart('payload')">
+                    <div class="jwt-part-label">PAYLOAD</div>
+                    <div class="jwt-part-value" id="payloadPreview">...</div>
+                </div>
+                <div class="jwt-part-separator"></div>
+                <div class="jwt-part signature" onclick="selectPart('signature')">
+                    <div class="jwt-part-label">SIGNATURE</div>
+                    <div class="jwt-part-value" id="signaturePreview">...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="decoded-sections" id="decodedSections" style="display: none;">
+            <div class="decoded-card">
+                <div class="decoded-card-header">
+                    <span class="decoded-card-title header-title">📋 Header</span>
+                    <button class="copy-btn" onclick="copyDecoded('header')">Copy JSON</button>
+                </div>
+                <div class="decoded-content" id="headerContent">...</div>
+            </div>
+
+            <div class="decoded-card">
+                <div class="decoded-card-header">
+                    <span class="decoded-card-title payload-title">📦 Payload</span>
+                    <button class="copy-btn" onclick="copyDecoded('payload')">Copy JSON</button>
+                </div>
+                <div class="tabs">
+                    <button class="tab active" onclick="switchPayloadTab('json')">JSON</button>
+                    <button class="tab" onclick="switchPayloadTab('claims')">Claims</button>
+                    <button class="tab" onclick="switchPayloadTab('times')">Timestamps</button>
+                </div>
+                <div id="json-tab" class="tab-content active">
+                    <div class="decoded-content" id="payloadContent">...</div>
+                </div>
+                <div id="claims-tab" class="tab-content">
+                    <div class="decoded-content" id="claimsContent">...</div>
+                </div>
+                <div id="times-tab" class="tab-content">
+                    <div id="timesContent"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card signature-section" id="signatureSection" style="display: none;">
+            <div class="card-header">
+                <h2 class="card-title">🔏 Signature</h2>
+            </div>
+            
+            <div class="decoded-content" id="signatureContent" style="margin-bottom: 1rem;">...</div>
+            
+            <div class="signature-info">
+                <p><strong>How JWT signature verification works:</strong></p>
+                <p>The signature is created by taking the encoded header, encoded payload, a secret, and signing them using the algorithm specified in the header (e.g., HMAC SHA256 or RSA).</p>
+                <p style="margin-top: 0.5rem;"><strong>⚠️ Note:</strong> This decoder cannot verify signatures as that requires the secret key or public key used during token creation.</p>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <h2 class="card-title">📖 Common JWT Claims</h2>
+            </div>
+
+            <table class="claims-table">
+                <thead>
+                    <tr>
+                        <th>Claim</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>iss</code></td>
+                        <td>Issuer</td>
+                        <td>Who issued the token</td>
+                    </tr>
+                    <tr>
+                        <td><code>sub</code></td>
+                        <td>Subject</td>
+                        <td>Who the token is about</td>
+                    </tr>
+                    <tr>
+                        <td><code>aud</code></td>
+                        <td>Audience</td>
+                        <td>Who the token is intended for</td>
+                    </tr>
+                    <tr>
+                        <td><code>exp</code></td>
+                        <td>Expiration</td>
+                        <td>When the token expires (Unix timestamp)</td>
+                    </tr>
+                    <tr>
+                        <td><code>nbf</code></td>
+                        <td>Not Before</td>
+                        <td>Token is not valid before this time</td>
+                    </tr>
+                    <tr>
+                        <td><code>iat</code></td>
+                        <td>Issued At</td>
+                        <td>When the token was created</td>
+                    </tr>
+                    <tr>
+                        <td><code>jti</code></td>
+                        <td>JWT ID</td>
+                        <td>Unique identifier for the token</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let decodedHeader = null;
+        let decodedPayload = null;
+
+        // Sample tokens (these are valid JWTs with public test data)
+        const sampleTokens = {
+            valid: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyLCJleHAiOjE4OTM4ODcyMDB9.XbPfbIHMI6htlMgj-9H0SVZmCp9GJGrOeOYUcB7O9Ho',
+            expired: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyLCJleHAiOjE1MTYyMzkwMjJ9.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c',
+            admin: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5ODc2NTQzMjEwIiwibmFtZSI6IkFkbWluIFVzZXIiLCJyb2xlIjoiYWRtaW4iLCJwZXJtaXNzaW9ucyI6WyJjcmVhdGUiLCJyZWFkIiwidXBkYXRlIiwiZGVsZXRlIl0sImlhdCI6MTYxNjIzOTAyMiwiZXhwIjoxOTAzMjg3MjAwfQ.Wd0c5k5F9X8u7W6H9v2Jt4Kb3L5mN8pQ2rS4tY6uV8'
+        };
+
+        function loadSample(type) {
+            document.getElementById('jwtInput').value = sampleTokens[type];
+            decodeJWT();
+        }
+
+        function decodeJWT() {
+            const input = document.getElementById('jwtInput').value.trim();
+            const validationResult = document.getElementById('validationResult');
+            const visualContainer = document.getElementById('jwtVisualContainer');
+            const decodedSections = document.getElementById('decodedSections');
+            const signatureSection = document.getElementById('signatureSection');
+
+            if (!input) {
+                validationResult.className = 'validation-result';
+                visualContainer.style.display = 'none';
+                decodedSections.style.display = 'none';
+                signatureSection.style.display = 'none';
+                return;
+            }
+
+            const parts = input.split('.');
+
+            if (parts.length !== 3) {
+                validationResult.className = 'validation-result invalid';
+                validationResult.textContent = '❌ Invalid JWT format. JWT must have exactly 3 parts separated by dots.';
+                visualContainer.style.display = 'none';
+                decodedSections.style.display = 'none';
+                signatureSection.style.display = 'none';
+                return;
+            }
+
+            try {
+                // Decode header
+                decodedHeader = JSON.parse(atob(parts[0]));
+                // Decode payload
+                decodedPayload = JSON.parse(atob(parts[1]));
+
+                validationResult.className = 'validation-result valid';
+                validationResult.textContent = '✅ Valid JWT format decoded successfully';
+
+                // Show visual
+                visualContainer.style.display = 'block';
+                document.getElementById('headerPreview').textContent = JSON.stringify(decodedHeader).substring(0, 30) + '...';
+                document.getElementById('payloadPreview').textContent = JSON.stringify(decodedPayload).substring(0, 30) + '...';
+                document.getElementById('signaturePreview').textContent = parts[2].substring(0, 20) + '...';
+
+                // Show decoded sections
+                decodedSections.style.display = 'grid';
+                document.getElementById('headerContent').innerHTML = syntaxHighlight(JSON.stringify(decodedHeader, null, 2));
+                document.getElementById('payloadContent').innerHTML = syntaxHighlight(JSON.stringify(decodedPayload, null, 2));
+                
+                // Generate claims view
+                generateClaimsView();
+                generateTimesView();
+
+                // Show signature section
+                signatureSection.style.display = 'block';
+                document.getElementById('signatureContent').textContent = parts[2];
+
+                // Check for expiry
+                checkExpiry(decodedPayload);
+
+                // Add warning if signature cannot be verified
+                if (validationResult.textContent.includes('✅')) {
+                    validationResult.textContent += ' (signature not verified - requires secret key)';
+                }
+
+            } catch (e) {
+                validationResult.className = 'validation-result invalid';
+                validationResult.textContent = `❌ Error decoding JWT: ${e.message}`;
+                visualContainer.style.display = 'none';
+                decodedSections.style.display = 'none';
+                signatureSection.style.display = 'none';
+            }
+        }
+
+        function syntaxHighlight(json) {
+            json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                let cls = 'json-number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'json-key';
+                    } else {
+                        cls = 'json-string';
+                    }
+                } else if (/true|false/.test(match)) {
+                    cls = 'json-boolean';
+                } else if (/null/.test(match)) {
+                    cls = 'json-null';
+                }
+                return `<span class="${cls}">${match}</span>`;
+            });
+        }
+
+        function generateClaimsView() {
+            const claimsContainer = document.getElementById('claimsContent');
+            let html = '<table class="claims-table" style="margin: 0;">';
+            
+            const claimNames = {
+                iss: 'Issuer',
+                sub: 'Subject',
+                aud: 'Audience',
+                exp: 'Expiration Time',
+                nbf: 'Not Before',
+                iat: 'Issued At',
+                jti: 'JWT ID'
+            };
+
+            for (const [key, value] of Object.entries(decodedPayload)) {
+                const claimName = claimNames[key] || 'Custom Claim';
+                html += `
+                    <tr>
+                        <td><code>${key}</code></td>
+                        <td>${claimName}</td>
+                        <td>${typeof value === 'object' ? JSON.stringify(value) : value}</td>
+                    </tr>
+                `;
+            }
+
+            html += '</table>';
+            claimsContainer.innerHTML = html;
+        }
+
+        function generateTimesView() {
+            const timesContainer = document.getElementById('timesContent');
+            let html = '';
+
+            if (decodedPayload.iat) {
+                const iatDate = new Date(decodedPayload.iat * 1000);
+                html += `
+                    <div class="decoded-card" style="margin-bottom: 1rem;">
+                        <strong style="color: var(--primary);">Issued At (iat):</strong><br>
+                        <span style="color: var(--text-muted);">${iatDate.toLocaleString()}</span>
+                    </div>
+                `;
+            }
+
+            if (decodedPayload.nbf) {
+                const nbfDate = new Date(decodedPayload.nbf * 1000);
+                html += `
+                    <div class="decoded-card" style="margin-bottom: 1rem;">
+                        <strong style="color: var(--primary);">Not Before (nbf):</strong><br>
+                        <span style="color: var(--text-muted);">${nbfDate.toLocaleString()}</span>
+                    </div>
+                `;
+            }
+
+            if (decodedPayload.exp) {
+                const expDate = new Date(decodedPayload.exp * 1000);
+                const now = new Date();
+                const isExpired = expDate < now;
+                const timeDiff = isExpired ? 
+                    Math.floor((now - expDate) / 1000) : 
+                    Math.floor((expDate - now) / 1000);
+                
+                let timeDesc;
+                if (timeDiff < 60) timeDesc = `${timeDiff} seconds`;
+                else if (timeDiff < 3600) timeDesc = `${Math.floor(timeDiff / 60)} minutes`;
+                else if (timeDiff < 86400) timeDesc = `${Math.floor(timeDiff / 3600)} hours`;
+                else timeDesc = `${Math.floor(timeDiff / 86400)} days`;
+
+                html += `
+                    <div class="expiry-warning ${isExpired ? 'expired' : ''}">
+                        <div class="expiry-warning-icon">${isExpired ? '⚠️' : '⏰'}</div>
+                        <div class="expiry-warning-text">
+                            <div class="expiry-warning-title" style="color: ${isExpired ? 'var(--error)' : 'var(--warning)'}">
+                                ${isExpired ? 'Token Expired' : 'Token Expires'}: ${timeDesc} ${isExpired ? 'ago' : 'from now'}
+                            </div>
+                            <div class="expiry-warning-subtitle">${expDate.toLocaleString()}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            timesContainer.innerHTML = html || '<p style="color: var(--text-muted);">No timestamp claims found in this token.</p>';
+        }
+
+        function checkExpiry(payload) {
+            if (payload.exp) {
+                const expDate = new Date(payload.exp * 1000);
+                const now = new Date();
+                
+                if (expDate < now) {
+                    const validationResult = document.getElementById('validationResult');
+                    validationResult.className = 'validation-result warning';
+                    validationResult.innerHTML = '⚠️ This token has expired. It was valid until: ' + expDate.toLocaleString();
+                }
+            }
+        }
+
+        function selectPart(part) {
+            document.querySelectorAll('.jwt-part').forEach(p => p.classList.remove('active'));
+            document.querySelector(`.jwt-part.${part}`).classList.add('active');
+        }
+
+        function switchPayloadTab(tab) {
+            document.querySelectorAll('#decodedSections .tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('#decodedSections .tab-content').forEach(t => t.classList.remove('active'));
+            
+            document.querySelector(`[onclick="switchPayloadTab('${tab}')"]`).classList.add('active');
+            document.getElementById(`${tab}-tab`).classList.add('active');
+        }
+
+        function clearAll() {
+            document.getElementById('jwtInput').value = '';
+            document.getElementById('validationResult').className = 'validation-result';
+            document.getElementById('jwtVisualContainer').style.display = 'none';
+            document.getElementById('decodedSections').style.display = 'none';
+            document.getElementById('signatureSection').style.display = 'none';
+            decodedHeader = null;
+            decodedPayload = null;
+        }
+
+        function copyToken() {
+            const token = document.getElementById('jwtInput').value;
+            navigator.clipboard.writeText(token);
+        }
+
+        function copyDecoded(part) {
+            let text;
+            if (part === 'header') {
+                text = JSON.stringify(decodedHeader, null, 2);
+            } else if (part === 'payload') {
+                text = JSON.stringify(decodedPayload, null, 2);
+            }
+            navigator.clipboard.writeText(text);
+        }
+    </script>
+</body>
+</html>
